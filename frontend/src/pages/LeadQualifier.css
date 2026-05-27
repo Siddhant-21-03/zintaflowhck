@@ -1,0 +1,87 @@
+.lead-qualifier {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* Chat panel */
+.chat-panel {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.chat-panel .chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.chat-panel .chat-input-area {
+  padding: var(--space-md) var(--space-lg);
+  border-top: 1px solid var(--border-secondary);
+  display: flex;
+  gap: var(--space-sm);
+}
+
+/* Score panel */
+.score-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.score-panel .card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.score-panel .card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.bant-scores {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-lg);
+  padding: var(--space-md) 0;
+}
+
+.bant-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-lg);
+  justify-items: center;
+}
+
+.overall-score {
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--border-secondary);
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.bant-placeholder {
+  padding: var(--space-xl) var(--space-md);
+  text-align: center;
+  color: var(--text-tertiary);
+  font-size: 0.85rem;
+}
+
+.score-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
