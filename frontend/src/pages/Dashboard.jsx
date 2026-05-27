@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Users,
@@ -13,8 +13,12 @@ import {
   Zap,
   Target,
   BarChart3,
+  Activity,
+  Wifi,
+  WifiOff,
+  Clock,
 } from 'lucide-react';
-import { getStats } from '../services/api';
+import { getStats, healthCheck, getLeads, getCallSummaries } from '../services/api';
 import './Dashboard.css';
 
 const quickActions = [
@@ -55,6 +59,47 @@ const quickActions = [
   },
 ];
 
+// ─── Animated Counter ────────────────────────────────────────────────────────
+
+function AnimatedCounter({ value, duration = 1200 }) {
+  const [display, setDisplay] = useState(0);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const isPercentage = typeof value === 'string' && value.endsWith('%');
+    const target = isPercentage ? parseInt(value) : Number(value) || 0;
+
+    if (target === 0) {
+      setDisplay(isPercentage ? '0%' : 0);
+      return;
+    }
+
+    let start = 0;
+    const startTime = performance.now();
+
+    function tick(now) {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      // Ease-out cubic
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const current = Math.round(eased * target);
+
+      setDisplay(isPercentage ? `${current}%` : current);
+
+      if (progress < 1) {
+        ref.current = requestAnimationFrame(tick);
+      }
+    }
+
+    ref.current = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(ref.current);
+  }, [value, duration]);
+
+  return <>{display}</>;
+}
+
+// ─── Main Component ──────────────────────────────────────────────────────────
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const [stats, setStats] = useState({
@@ -66,10 +111,23 @@ export default function Dashboard() {
     warm_leads: 0,
   });
   const [loading, setLoading] = useState(true);
+  const [backendOnline, setBackendOnline] = useState(null);
+  const [recentActivity, setRecentActivity] = useState([]);
 
   useEffect(() => {
+    checkHealth();
     loadStats();
+    loadRecentActivity();
   }, []);
+
+  async function checkHealth() {
+    try {
+      await healthCheck();
+      setBackendOnline(true);
+    } catch {
+      setBackendOnline(false);
+    }
+  }
 
   async function loadStats() {
     try {
@@ -80,6 +138,65 @@ export default function Dashboard() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function loadRecentActivity() {
+    try {
+      const [leadsRes, callsRes] = await Promise.allSettled([
+        getLeads(),
+        getCallSummaries(),
+      ]);
+
+      const activities = [];
+
+      if (leadsRes.status === 'fulfilled' && leadsRes.value?.leads) {
+        leadsRes.value.leads.slice(0, 3).forEach((lead) => {
+          activities.push({
+            type: 'lead',
+            icon: Users,
+            color: 'var(--accent-blue)',
+            title: `Lead qualified — ${lead.status || 'unknown'}`,
+            subtitle: lead.summary || 'BANT qualification completed',
+            time: lead.created_at,
+          });
+        });
+      }
+
+      if (callsRes.status === 'fulfilled' && callsRes.value?.summaries) {
+        callsRes.value.summaries.slice(0, 3).forEach((call) => {
+          activities.push({
+            type: 'call',
+            icon: FileText,
+            color: 'var(--accent-green)',
+            title: `Call summarized — ${call.deal_stage?.replace(/_/g, ' ') || 'unknown'}`,
+            subtitle: call.summary || 'Call notes extracted',
+            time: call.created_at,
+          });
+        });
+      }
+
+      // Sort by time descending
+      activities.sort((a, b) => {
+        if (!a.time || !b.time) return 0;
+        return new Date(b.time) - new Date(a.time);
+      });
+
+      setRecentActivity(activities.slice(0, 5));
+    } catch {
+      // Activities are optional — no error needed
+    }
+  }
+
+  function formatTimeAgo(dateStr) {
+    if (!dateStr) return '';
+    const date = new Date(dateStr);
+    const now = new Date();
+    const diffMs = now - date;
+    const diffMins = Math.floor(diffMs / 60000);
+    if (diffMins < 1) return 'Just now';
+    if (diffMins < 60) return `${diffMins}m ago`;
+    if (diffMins < 1440) return `${Math.floor(diffMins / 60)}h ago`;
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   }
 
   const statCards = [
@@ -138,6 +255,19 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {/* Connection Status */}
+      {backendOnline !== null && (
+        <div className={`connection-status ${backendOnline ? 'online' : 'offline'}`}>
+          {backendOnline ? <Wifi size={14} /> : <WifiOff size={14} />}
+          <span>
+            {backendOnline
+              ? 'Backend connected — AI services active'
+              : 'Backend offline — start the server on port 8000'}
+          </span>
+          <div className={`status-indicator ${backendOnline ? 'active' : ''}`} />
+        </div>
+      )}
+
       {/* Stats Grid */}
       <div className="grid-4 stagger-children">
         {statCards.map(({ label, value, icon: Icon, color, bg }) => (
@@ -145,7 +275,9 @@ export default function Dashboard() {
             <div className="stat-icon" style={{ background: bg, color }}>
               <Icon size={22} />
             </div>
-            <div className="stat-value" style={{ color }}>{value}</div>
+            <div className="stat-value" style={{ color }}>
+              <AnimatedCounter value={value} />
+            </div>
             <div className="stat-label">{label}</div>
           </div>
         ))}
@@ -177,6 +309,44 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {/* Recent Activity */}
+      <div className="dashboard-section">
+        <h2 className="section-title">
+          <Activity size={20} />
+          Recent Activity
+        </h2>
+        {recentActivity.length > 0 ? (
+          <div className="activity-feed stagger-children">
+            {recentActivity.map((item, i) => {
+              const Icon = item.icon;
+              return (
+                <div key={i} className="card activity-item">
+                  <div
+                    className="activity-icon"
+                    style={{ color: item.color, background: `${item.color}15` }}
+                  >
+                    <Icon size={16} />
+                  </div>
+                  <div className="activity-content">
+                    <div className="activity-title">{item.title}</div>
+                    <div className="activity-subtitle">{item.subtitle}</div>
+                  </div>
+                  <div className="activity-time">
+                    <Clock size={12} />
+                    <span>{formatTimeAgo(item.time)}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="card activity-empty">
+            <Activity size={24} />
+            <p>No recent activity yet. Start qualifying leads or summarizing calls!</p>
+          </div>
+        )}
+      </div>
+
       {/* Pipeline Summary */}
       <div className="dashboard-section">
         <h2 className="section-title">
@@ -189,7 +359,9 @@ export default function Dashboard() {
               <Flame size={18} />
               <span>Hot Leads</span>
             </div>
-            <div className="pipeline-value">{stats.hot_leads}</div>
+            <div className="pipeline-value">
+              <AnimatedCounter value={stats.hot_leads} />
+            </div>
             <div className="pipeline-bar">
               <div className="pipeline-fill hot" style={{ width: `${Math.min(stats.hot_leads * 20, 100)}%` }} />
             </div>
@@ -199,7 +371,9 @@ export default function Dashboard() {
               <TrendingUp size={18} />
               <span>Warm Leads</span>
             </div>
-            <div className="pipeline-value">{stats.warm_leads}</div>
+            <div className="pipeline-value">
+              <AnimatedCounter value={stats.warm_leads} />
+            </div>
             <div className="pipeline-bar">
               <div className="pipeline-fill warm" style={{ width: `${Math.min(stats.warm_leads * 20, 100)}%` }} />
             </div>
@@ -209,7 +383,9 @@ export default function Dashboard() {
               <Users size={18} />
               <span>Total Pipeline</span>
             </div>
-            <div className="pipeline-value">{stats.total_leads}</div>
+            <div className="pipeline-value">
+              <AnimatedCounter value={stats.total_leads} />
+            </div>
             <div className="pipeline-bar">
               <div className="pipeline-fill total" style={{ width: `${Math.min(stats.total_leads * 10, 100)}%` }} />
             </div>
