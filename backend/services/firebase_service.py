@@ -2,6 +2,7 @@
 Firebase service — Firestore CRUD for persisting leads, emails, and summaries.
 Falls back to in-memory storage when Firebase is not configured.
 """
+from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
