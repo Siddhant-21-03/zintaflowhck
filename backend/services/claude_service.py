@@ -1,26 +1,40 @@
 """
-Claude AI service — wraps the Anthropic SDK for structured and streaming completions.
+Gemini AI service — wraps the Google Generative AI SDK for structured and conversational completions.
+Drop-in replacement for the previous Claude service — same interface, different backend.
 """
 
 import json
-import anthropic
+from google import genai
 from config import settings
 
 
 class ClaudeService:
-    """Handles all interactions with the Claude API."""
+    """Handles all interactions with the Gemini API.
+    Keeps the class name as ClaudeService for backward compatibility with routers."""
 
     def __init__(self):
         self.client = None
-        if settings.has_claude:
-            self.client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
-        self.model = settings.CLAUDE_MODEL
+        if settings.has_gemini:
+            self.client = genai.Client(api_key=settings.GOOGLE_API_KEY)
+        self.model = settings.GEMINI_MODEL
 
     def _ensure_client(self):
         if not self.client:
             raise RuntimeError(
-                "Claude API key not configured. Set ANTHROPIC_API_KEY in .env"
+                "Google API key not configured. Set GOOGLE_API_KEY in .env"
             )
+
+    def _build_contents(self, system_prompt: str, messages: list[dict]) -> str:
+        """Build a single prompt string from system prompt + message history for Gemini."""
+        parts = []
+        for msg in messages:
+            role = msg.get("role", "user")
+            content = msg.get("content", "")
+            if role == "user":
+                parts.append(f"User: {content}")
+            else:
+                parts.append(f"Assistant: {content}")
+        return "\n\n".join(parts)
 
     def complete(
         self,
@@ -32,15 +46,19 @@ class ClaudeService:
         """Send a completion request and return the text response."""
         self._ensure_client()
 
-        response = self.client.messages.create(
+        contents = self._build_contents(system_prompt, messages)
+
+        response = self.client.models.generate_content(
             model=self.model,
-            max_tokens=max_tokens,
-            temperature=temperature,
-            system=system_prompt,
-            messages=messages,
+            contents=contents,
+            config=genai.types.GenerateContentConfig(
+                system_instruction=system_prompt,
+                max_output_tokens=max_tokens,
+                temperature=temperature,
+            ),
         )
 
-        return response.content[0].text
+        return response.text
 
     def complete_json(
         self,
@@ -51,31 +69,33 @@ class ClaudeService:
     ) -> dict:
         """
         Send a completion request and parse the response as JSON.
-        The system prompt should instruct Claude to respond with valid JSON.
+        The system prompt should instruct the model to respond with valid JSON.
         """
         self._ensure_client()
 
-        # Add JSON instruction to system prompt
         json_system = (
             system_prompt
             + "\n\nIMPORTANT: You must respond with valid JSON only. "
             "No markdown code fences, no extra text. Just raw JSON."
         )
 
-        response = self.client.messages.create(
+        contents = self._build_contents(json_system, messages)
+
+        response = self.client.models.generate_content(
             model=self.model,
-            max_tokens=max_tokens,
-            temperature=temperature,
-            system=json_system,
-            messages=messages,
+            contents=contents,
+            config=genai.types.GenerateContentConfig(
+                system_instruction=json_system,
+                max_output_tokens=max_tokens,
+                temperature=temperature,
+            ),
         )
 
-        text = response.content[0].text.strip()
+        text = response.text.strip()
 
         # Strip markdown code fences if present
         if text.startswith("```"):
             lines = text.split("\n")
-            # Remove first and last lines (```json and ```)
             text = "\n".join(lines[1:-1] if lines[-1].strip() == "```" else lines[1:])
             text = text.strip()
 
@@ -94,23 +114,31 @@ class ClaudeService:
         """
         self._ensure_client()
 
-        # Ensure messages are properly formatted
-        formatted = []
+        # Build Gemini content parts from conversation history
+        contents = []
         for msg in messages:
-            formatted.append({
-                "role": msg.get("role", "user"),
-                "content": msg.get("content", ""),
-            })
+            role = msg.get("role", "user")
+            content = msg.get("content", "")
+            # Gemini uses "user" and "model" roles
+            gemini_role = "user" if role == "user" else "model"
+            contents.append(
+                genai.types.Content(
+                    role=gemini_role,
+                    parts=[genai.types.Part(text=content)],
+                )
+            )
 
-        response = self.client.messages.create(
+        response = self.client.models.generate_content(
             model=self.model,
-            max_tokens=max_tokens,
-            temperature=temperature,
-            system=system_prompt,
-            messages=formatted,
+            contents=contents,
+            config=genai.types.GenerateContentConfig(
+                system_instruction=system_prompt,
+                max_output_tokens=max_tokens,
+                temperature=temperature,
+            ),
         )
 
-        return response.content[0].text
+        return response.text
 
 
 # Singleton instance

@@ -11,9 +11,9 @@ load_dotenv()
 class Settings:
     """Central configuration loaded from environment variables."""
 
-    # Claude API
-    ANTHROPIC_API_KEY: str = os.getenv("ANTHROPIC_API_KEY", "")
-    CLAUDE_MODEL: str = "claude-sonnet-4-20250514"
+    # Google Gemini API
+    GOOGLE_API_KEY: str = os.getenv("GOOGLE_API_KEY", "")
+    GEMINI_MODEL: str = "gemini-2.0-flash"
 
     # Web Search
     TAVILY_API_KEY: str = os.getenv("TAVILY_API_KEY", "")
@@ -35,8 +35,13 @@ class Settings:
         return bool(self.TAVILY_API_KEY)
 
     @property
+    def has_gemini(self) -> bool:
+        return bool(self.GOOGLE_API_KEY)
+
+    # Backward compatibility alias
+    @property
     def has_claude(self) -> bool:
-        return bool(self.ANTHROPIC_API_KEY)
+        return self.has_gemini
 
 
 settings = Settings()
