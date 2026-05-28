@@ -32,6 +32,14 @@
   gap: var(--space-xs);
 }
 
+.tone-selector .pill {
+  transition: all var(--duration-fast) var(--ease-out);
+}
+
+.tone-selector .pill.active {
+  box-shadow: 0 0 12px rgba(59, 130, 246, 0.2);
+}
+
 .form-actions {
   margin-top: var(--space-lg);
   display: flex;
@@ -60,6 +68,14 @@
   font-size: 0.85rem;
   color: var(--text-secondary);
   border-left: 3px solid var(--accent-blue);
+  transition: all var(--duration-fast) var(--ease-out);
+  cursor: default;
+}
+
+.alt-subjects li:hover {
+  background: var(--bg-hover);
+  border-left-color: var(--accent-blue-light);
+  color: var(--text-primary);
 }
 
 .result-actions {
@@ -67,8 +83,16 @@
   gap: var(--space-sm);
 }
 
+.result-actions .btn {
+  flex: 1;
+}
+
 @media (max-width: 768px) {
   .form-grid {
     grid-template-columns: 1fr;
+  }
+
+  .result-actions {
+    flex-direction: column;
   }
 }

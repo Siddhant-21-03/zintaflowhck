@@ -27,6 +27,11 @@
   top: 50%;
   transform: translateY(-50%);
   color: var(--text-tertiary);
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.search-input-wrapper:focus-within .search-icon {
+  color: var(--accent-blue);
 }
 
 .search-input {
@@ -40,16 +45,6 @@
 
 .search-context .input {
   width: 100%;
-}
-
-/* Spinner */
-.spin {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
 }
 
 /* Loading */
@@ -72,6 +67,7 @@
   gap: var(--space-sm);
   font-size: 0.8rem;
   color: var(--text-tertiary);
+  transition: color var(--duration-normal) var(--ease-out);
 }
 
 .loading-step.active {
@@ -83,10 +79,12 @@
   height: 8px;
   border-radius: 50%;
   background: var(--text-tertiary);
+  transition: all var(--duration-normal) var(--ease-out);
 }
 
 .loading-step.active .step-dot {
   background: var(--accent-blue);
+  box-shadow: 0 0 8px rgba(59, 130, 246, 0.5);
   animation: pulse 1.5s ease-in-out infinite;
 }
 
@@ -107,6 +105,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
+  transition: all var(--duration-normal) var(--ease-out);
+}
+
+.research-card:hover {
+  transform: translateY(-2px);
 }
 
 .research-card-header {
@@ -128,6 +131,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.research-card:hover .research-card-icon {
+  transform: scale(1.1);
 }
 
 .research-text {
@@ -150,6 +158,12 @@
   font-size: 0.85rem;
   color: var(--text-secondary);
   line-height: 1.5;
+  padding: 4px 0;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.research-list li:hover {
+  color: var(--text-primary);
 }
 
 .research-list li span {
@@ -174,4 +188,21 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: all var(--duration-fast) var(--ease-out);
+}
+
+.source-tag:hover {
+  border-color: var(--border-accent);
+  color: var(--text-accent);
+}
+
+@media (max-width: 768px) {
+  .search-row {
+    flex-direction: column;
+  }
+
+  .loading-steps {
+    flex-direction: column;
+    gap: var(--space-md);
+  }
 }
